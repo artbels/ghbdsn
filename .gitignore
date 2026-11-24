@@ -1,0 +1,9 @@
+# Власні файли користувача: створюються зі зразків *.default.ini при першому запуску
+settings.ini
+snippets.ini
+exceptions.txt
+
+# Службові файли
+diag.txt
+error.log
+tools/e2e-result-*.txt

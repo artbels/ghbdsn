@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>LFTEST[]</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 24px; }
+  textarea { width: 100%; height: 60vh; font: 20px monospace; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<p>Тестова сторінка LayoutFixer. Закриється сама.</p>
+<textarea id="t" autofocus></textarea>
+<script>
+  // Вміст поля дублюється в заголовку вікна, щоб тестовий скрипт міг його прочитати.
+  const t = document.getElementById('t');
+  const sync = () => { document.title = 'LFTEST[' + t.value + ']'; };
+  t.addEventListener('input', sync);
+  window.addEventListener('focus', () => t.focus());
+  t.focus();
+  sync();
+</script>
+</body>
+</html>
