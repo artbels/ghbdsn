@@ -87,11 +87,12 @@
   .fine { margin: 14px 0 0; font-size: 14px; color: var(--muted); max-width: 44em; }
   kbd { font: 600 .82em/1 var(--mono); padding: 3px 6px; border-radius: 5px; background: var(--key); box-shadow: 0 2px 0 var(--key-edge); color: var(--ink); white-space: nowrap; }
 
-  section.more { margin: 72px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; }
+  section.more { margin: 72px 0 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 48px; }
+  section.more > div { min-width: 0; }
   section.more h2 { font: 800 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 0 0 10px; }
   section.more p { margin: 0 0 12px; }
   .cmd { display: flex; align-items: stretch; background: var(--ink); color: #fff; border-radius: 10px; overflow: hidden; margin: 14px 0 12px; }
-  .cmd code { flex: 1; padding: 14px 16px; font: 400 12.5px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; }
+  .cmd code { flex: 1; min-width: 0; padding: 14px 16px; font: 400 12.5px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; }
   .cmd button { border: 0; border-left: 1px solid #3A4654; background: none; color: #fff; font: 500 14px/1 var(--sans); padding: 0 16px; cursor: pointer; }
   .cmd button:hover { background: #2A3541; }
   .cmd button:focus-visible { outline-color: var(--mark); outline-offset: -4px; }
@@ -99,7 +100,7 @@
 
   @media (max-width: 700px) {
     h1 { margin-top: 40px; }
-    section.more { grid-template-columns: 1fr; }
+    section.more { grid-template-columns: minmax(0, 1fr); }
     .top nav a.hide-s { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
