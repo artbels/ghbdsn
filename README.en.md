@@ -9,7 +9,7 @@ ghbdsn zr cghfdb   →   привіт як справи
 
 You type without looking at the language indicator. A few letters in, LayoutFixer notices that the current layout produces gibberish while the other one produces a real word. It erases what you typed, retypes it correctly and switches the layout.
 
-[Українська версія](README.md)
+**[Try it in the browser](https://artbels.github.io/ghbdsn/)** without installing anything (the page is in Ukrainian). [Українська версія](README.md)
 
 ## Why another switcher
 
