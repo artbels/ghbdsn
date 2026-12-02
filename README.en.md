@@ -71,7 +71,7 @@ The detector exists twice: a JavaScript reference (`tools/lib.js`) and the AutoH
 ## Limitations
 
 - Windows only. macOS has no AutoHotkey; a port (for example on Hammerspoon) can reuse the model and the reference detector.
-- English + Ukrainian only. A third layout is ignored.
+- English + Ukrainian only. No Russian, on principle. A third layout is ignored.
 - A standalone English letter `s d e f g p z q` followed by a space becomes a Ukrainian one-letter word. Pause undoes it and remembers.
 - Single-key shortcuts on web pages look like typing to the script.
 - Does not work in windows running as administrator unless the script is elevated too.
@@ -79,6 +79,10 @@ The detector exists twice: a JavaScript reference (`tools/lib.js`) and the AutoH
 ## Privacy
 
 Keystrokes are kept in memory only, for the last few words. The script writes to disk only the exception words you chose by undoing a fix, and a diagnostic file without any text when you ask for it from the tray menu. There is no network code.
+
+## Make it yours
+
+Treat LayoutFixer as a base you can adapt. Everything it relies on is plain text: dictionaries, names, tech words, exceptions, thresholds. You do not have to be a programmer: open the repository folder in [Claude Code](https://claude.com/claude-code) or another AI assistant and say what you need, for example "add my project names so it leaves them alone" or "it breaks the word X, find out why and fix it". `tools/evaluate.js` shows whether quality dropped and `tools/parity.js` whether the script still matches the reference. Pull requests are welcome.
 
 ## License
 
