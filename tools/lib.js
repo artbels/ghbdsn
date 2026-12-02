@@ -1,8 +1,10 @@
 'use strict';
 // Спільна логіка: розкладки, читання корпусу, навчання моделі та сам розпізнавач.
 // Розпізнавач тут є еталоном: LayoutFixer.ahk повторює його крок у крок (див. tools/parity.js).
-const fs = require('fs');
-const path = require('path');
+// Файл працює і в Node (збирання моделі, перевірки), і в браузері (демо-сторінка index.html):
+// там доступні лише розпізнавач і розбір уже готової моделі (parseLayout, parseModel).
+const fs = typeof require === 'function' ? require('fs') : null;
+const path = typeof require === 'function' ? require('path') : null;
 
 const RE = {
   en: /^[a-z]$/,
@@ -41,11 +43,13 @@ const EN_LEAD = '([{<"\'';
 const EN_TRAIL = '.,;:!?)]}>"\'';
 
 // ---------- розкладка ----------
-function loadLayout(file) {
+function loadLayout(file) { return parseLayout(fs.readFileSync(file, 'utf8')); }
+
+function parseLayout(text) {
   const us2uk = new Map();
   const uk2us = new Map();
   const rows = { '0409': new Map(), '0422': new Map() };
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     const [lang, sc, plain, shifted] = line.split('\t');
     if (!rows[lang]) continue;
@@ -280,25 +284,36 @@ function saveModel(dir, model, params) {
   fs.writeFileSync(path.join(dir, 'params.tsv'), pr + '\n', 'utf8');
 }
 
+const MODEL_FILES = ['layout.tsv', 'params.tsv', 'tri-en.tsv', 'tri-uk.tsv', 'ctx-en.tsv', 'ctx-uk.tsv', 'words-en.txt', 'words-uk.txt', 'short-en.tsv', 'short-uk.tsv'];
+
 function loadModel(dir, layoutFile) {
-  const model = { layout: loadLayout(layoutFile || path.join(dir, 'layout.tsv')) };
+  const files = {};
+  for (const name of MODEL_FILES) files[name] = fs.readFileSync(path.join(dir, name), 'utf8');
+  if (layoutFile) files['layout.tsv'] = fs.readFileSync(layoutFile, 'utf8');
+  return parseModel(files);
+}
+
+// files: { 'layout.tsv': текст, 'tri-en.tsv': текст, ... } (перелік у MODEL_FILES)
+function parseModel(files) {
+  const lines = (name) => files[name].split('\n').map((l) => l.replace(/\r$/, ''));
+  const model = { layout: parseLayout(files['layout.tsv']) };
   for (const lang of ['en', 'uk']) {
     const tri = new Map(); let def = -500;
-    for (const line of fs.readFileSync(path.join(dir, `tri-${lang}.tsv`), 'utf8').split('\n')) {
+    for (const line of lines(`tri-${lang}.tsv`)) {
       if (!line) continue;
       const i = line.lastIndexOf('\t');
       const k = line.slice(0, i), v = parseInt(line.slice(i + 1), 10);
       if (k === '*') def = v; else tri.set(k, v);
     }
     const ctx = new Map();
-    for (const line of fs.readFileSync(path.join(dir, `ctx-${lang}.tsv`), 'utf8').split('\n')) {
+    for (const line of lines(`ctx-${lang}.tsv`)) {
       if (!line) continue;
       const i = line.lastIndexOf('\t');
       ctx.set(line.slice(0, i), parseInt(line.slice(i + 1), 10));
     }
-    const words = fs.readFileSync(path.join(dir, `words-${lang}.txt`), 'utf8').split('\n').filter(Boolean);
+    const words = lines(`words-${lang}.txt`).filter(Boolean);
     const short = new Map();
-    for (const line of fs.readFileSync(path.join(dir, `short-${lang}.tsv`), 'utf8').split('\n')) {
+    for (const line of lines(`short-${lang}.tsv`)) {
       if (!line) continue;
       const [k, v] = line.split('\t');
       short.set(k, parseFloat(v));
@@ -306,7 +321,7 @@ function loadModel(dir, layoutFile) {
     model[lang] = { tri, ctx, def, words, short };
   }
   const params = {};
-  for (const line of fs.readFileSync(path.join(dir, 'params.tsv'), 'utf8').split('\n')) {
+  for (const line of lines('params.tsv')) {
     if (!line) continue;
     const [k, v] = line.split('\t');
     params[k] = parseFloat(v);
@@ -332,4 +347,6 @@ function buildLanguage(lang, known, total, extra = [], floor = []) {
   return { tri: t.tri, ctx: t.ctx, def: t.def, words, short };
 }
 
-module.exports = { DEFAULT_PARAMS, RE, WORD_RE, loadLayout, readFreq, loadLanguage, dropRussian, trainTrigrams, Detector, saveModel, loadModel, buildLanguage };
+const api = { DEFAULT_PARAMS, RE, WORD_RE, MODEL_FILES, loadLayout, parseLayout, readFreq, loadLanguage, dropRussian, trainTrigrams, Detector, saveModel, loadModel, parseModel, buildLanguage };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else globalThis.LayoutLib = api;

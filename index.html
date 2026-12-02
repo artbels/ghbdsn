@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ghbdsn: спробуйте автовиправлення розкладки</title>
+<meta name="description" content="Демо LayoutFixer у браузері: наберіть «ghbdsn» і подивіться, як воно стає «привіт». Автовиправлення розкладки англійська ↔ українська для Windows, відкритий код.">
+<meta property="og:title" content="ghbdsn → привіт">
+<meta property="og:description" content="Автовиправлення розкладки англійська ↔ українська для Windows. Спробуйте просто в браузері.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;800&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #E4E8EB;
+    --paper: #FBFBF9;
+    --ink: #18212B;
+    --muted: #5B6875;
+    --cyr: #C9302C;        /* кирилиця на клавішах, як на двомовних клавіатурах */
+    --mark: #FFD84D;       /* маркер на щойно виправленому слові */
+    --key: #F4F5F2;
+    --key-edge: #BFC7CE;
+    --k: min(54px, calc((100vw - 32px) / 13.2));
+    --mono: "Martian Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: "Geologica", system-ui, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--desk); color: var(--ink); font: 400 17px/1.55 var(--sans); }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+  header.top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 22px 0 0; }
+  .mark { font: 600 15px/1 var(--mono); letter-spacing: -0.02em; text-decoration: none; }
+  .mark b { color: var(--cyr); font-weight: 600; }
+  .top nav { display: flex; gap: 20px; font-size: 15px; }
+
+  h1 { font: 800 clamp(34px, 6.4vw, 60px)/1.02 var(--sans); letter-spacing: -0.035em; margin: 56px 0 14px; max-width: 13em; text-wrap: balance; }
+  .lede { max-width: 36em; margin: 0 0 34px; color: var(--muted); font-size: 18px; }
+  .lede strong { color: var(--ink); font-weight: 500; }
+
+  /* поле набору */
+  .stage { position: relative; background: var(--paper); border-radius: 14px; padding: 18px 20px 16px; box-shadow: 0 1px 0 #fff inset, 0 18px 40px -28px rgba(24, 33, 43, .55); }
+  .stage:focus-within { box-shadow: 0 0 0 3px var(--ink), 0 18px 40px -28px rgba(24, 33, 43, .55); }
+  .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .stage-head label { font-size: 14px; color: var(--muted); }
+  #ta { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; resize: none; font-size: 16px; cursor: text; }
+  .screen { min-height: 4.6em; font: 400 clamp(20px, 3.6vw, 30px)/1.5 var(--mono); letter-spacing: -0.03em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .screen .ghost { color: #A9B2BA; }
+  .screen .w { border-radius: 4px; transition: background-color .9s ease-out; }
+  .screen .w.flash { background: var(--mark); transition: none; }
+  .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: -0.18em; background: var(--ink); animation: blink 1.1s steps(1) infinite; }
+  .stage:not(:focus-within) .caret { animation: none; opacity: .35; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* перемикач розкладки: дві клавіші, активна втиснута */
+  .lang { position: relative; z-index: 2; display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; font: 600 13px/1 var(--mono); border-radius: 8px; }
+  .lang span { padding: 9px 11px; background: var(--key); color: var(--muted); box-shadow: 0 2px 0 var(--key-edge); transition: background-color .18s, color .18s, transform .18s, box-shadow .18s; }
+  .lang span:first-child { border-radius: 8px 0 0 8px; }
+  .lang span:last-child { border-radius: 0 8px 8px 0; }
+  .lang[data-lay="en"] .en { background: var(--ink); color: #fff; transform: translateY(2px); box-shadow: none; }
+  .lang[data-lay="uk"] .uk { background: var(--cyr); color: #fff; transform: translateY(2px); box-shadow: none; }
+
+  .log { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 30px; margin-top: 12px; font: 400 13px/1.3 var(--mono); color: var(--muted); }
+  .chip { padding: 5px 9px; border-radius: 6px; background: #EEF0EC; color: var(--ink); white-space: nowrap; }
+  .chip s { color: var(--muted); }
+  .chip.undo { background: none; padding-left: 0; color: var(--muted); }
+
+  /* клавіатура з подвійними написами */
+  .kbd { margin: 22px 0 0; display: grid; gap: calc(var(--k) * .11); justify-content: center; user-select: none; }
+  .row { display: flex; gap: calc(var(--k) * .11); }
+  .row.r2 { padding-left: calc(var(--k) * .3); }
+  .row.r3 { padding-left: calc(var(--k) * .82); }
+  .row.r4 { justify-content: center; }
+  .key { position: relative; width: var(--k); height: var(--k); border-radius: calc(var(--k) * .16); background: var(--key); box-shadow: 0 calc(var(--k) * .07) 0 var(--key-edge); font: 600 calc(var(--k) * .3)/1 var(--mono); transition: transform .06s, box-shadow .06s, background-color .25s; }
+  .key i { position: absolute; font-style: normal; transition: opacity .25s; }
+  .key .l { left: 16%; top: 16%; color: var(--ink); }
+  .key .c { right: 16%; bottom: 14%; color: var(--cyr); }
+  .kbd[data-lay="en"] .c, .kbd[data-lay="uk"] .l { opacity: .28; }
+  .key.down { transform: translateY(calc(var(--k) * .07)); box-shadow: none; background: #fff; }
+  .key.space { width: calc(var(--k) * 6.2); }
+
+  .try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 26px 0 0; font-size: 15px; color: var(--muted); }
+  .try button { font: 500 15px/1 var(--sans); color: var(--ink); background: none; border: 1.5px solid var(--ink); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .try button:hover { background: var(--ink); color: #fff; }
+  .fine { margin: 14px 0 0; font-size: 14px; color: var(--muted); max-width: 44em; }
+  kbd { font: 600 .82em/1 var(--mono); padding: 3px 6px; border-radius: 5px; background: var(--key); box-shadow: 0 2px 0 var(--key-edge); color: var(--ink); white-space: nowrap; }
+
+  section.more { margin: 72px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 40px 48px; }
+  section.more h2 { font: 800 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 0 0 10px; }
+  section.more p { margin: 0 0 12px; }
+  .cmd { display: flex; align-items: stretch; background: var(--ink); color: #fff; border-radius: 10px; overflow: hidden; margin: 14px 0 12px; }
+  .cmd code { flex: 1; padding: 14px 16px; font: 400 12.5px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; }
+  .cmd button { border: 0; border-left: 1px solid #3A4654; background: none; color: #fff; font: 500 14px/1 var(--sans); padding: 0 16px; cursor: pointer; }
+  .cmd button:hover { background: #2A3541; }
+  .cmd button:focus-visible { outline-color: var(--mark); outline-offset: -4px; }
+  footer { margin: 72px 0 40px; padding-top: 18px; border-top: 1px solid #C9D0D6; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; }
+
+  @media (max-width: 700px) {
+    h1 { margin-top: 40px; }
+    section.more { grid-template-columns: 1fr; }
+    .top nav a.hide-s { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caret { animation: none; }
+    .screen .w, .key, .key i, .lang span { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="https://github.com/artbels/ghbdsn" aria-label="ghbdsn на GitHub">ghbdsn <span aria-hidden="true">→</span> <b>привіт</b></a>
+    <nav>
+      <a class="hide-s" href="#install">Встановити</a>
+      <a href="https://github.com/artbels/ghbdsn" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Пишіть, не дивлячись на розкладку</h1>
+    <p class="lede">LayoutFixer помічає слово, набране не тією мовою, виправляє його й сам перемикає розкладку. <strong>Англійська ↔ українська, Windows, відкритий код.</strong></p>
+
+    <div class="stage" id="stage">
+      <div class="stage-head">
+        <label for="ta">Клацніть і наберіть «ghbdsn» або будь-що українською</label>
+        <button class="lang" id="lang" data-lay="en" type="button" aria-label="Розкладка на цій сторінці: англійська. Натисніть, щоб перемкнути">
+          <span class="en">EN</span><span class="uk">УКР</span>
+        </button>
+      </div>
+      <textarea id="ta" aria-describedby="fine" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="screen" id="screen" aria-live="polite"><span class="ghost">Завантажую словники…</span></div>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="kbd" id="kbd" data-lay="en" aria-hidden="true"></div>
+
+    <div class="try">
+      <span>Показати приклад:</span>
+      <button type="button" data-keys="ghbdsn zr cghfdb " data-lay="en">привіт як справи</button>
+      <button type="button" data-keys="hello world " data-lay="uk">hello world</button>
+      <button type="button" data-keys="Jk.? ghbdsn " data-lay="en">Олю, привіт</button>
+      <button type="button" data-keys="z d ljvs " data-lay="en">я в домі</button>
+    </div>
+    <p class="fine" id="fine">Мову на цій сторінці показує перемикач у полі, вашу системну розкладку вона не чіпає. <kbd>Pause</kbd> або двічі <kbd>Shift</kbd> скасовує виправлення й запам'ятовує слово. У браузері працює той самий розпізнавач і ті самі словники, що в програмі. Набране не залишає цю сторінку.</p>
+
+    <section class="more">
+      <div>
+        <h2>Як він вирішує</h2>
+        <p>Кожне слово читається двічі: як англійське і як українське. Клавіші <kbd>g</kbd><kbd>h</kbd><kbd>b</kbd><kbd>d</kbd> це або «ghbd», або «прив».</p>
+        <p>Далі працюють словники на 120 тисяч слів, частоти трійок літер для слів, яких у словнику немає, і окрема таблиця для коротких слів на кшталт «я», «в», «ні». Зазвичай рішення є вже на четвертій літері.</p>
+        <p>Відоме слово в чужій розкладці він виправляє у 99,9% випадків, а слово у своїй псує у 0,02–0,05%.</p>
+      </div>
+      <div id="install">
+        <h2>Встановити на Windows</h2>
+        <p>Вставте в PowerShell. Скрипт поставить AutoHotkey, якщо його немає, додасть LayoutFixer в автозапуск і запустить.</p>
+        <div class="cmd"><code id="cmd">irm https://raw.githubusercontent.com/artbels/ghbdsn/main/install.ps1 | iex</code><button type="button" id="copy">Скопіювати</button></div>
+        <p>Це один скрипт без жодного мережевого виклику. <a href="https://github.com/artbels/ghbdsn" target="_blank" rel="noopener noreferrer">Код і опис на GitHub</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Зробив <a href="https://www.artbels.com" target="_blank" rel="noopener noreferrer">Артем Білодід</a></span>
+    <span>Код MIT, словники CC BY-SA 4.0</span>
+  </footer>
+</div>
+
+<script src="tools/lib.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const screen = $('screen'), ta = $('ta'), langBtn = $('lang'), kbd = $('kbd'), log = $('log');
+  const SENTINEL = '​';
+
+  // Фізична клавіша -> символ американської розкладки [звичайний, із Shift]
+  const CODE = {
+    Backquote: ['`', '~'], Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'], Backslash: ['\\', '|'],
+    Semicolon: [';', ':'], Quote: ["'", '"'], Comma: [',', '<'], Period: ['.', '>'], Slash: ['/', '?'],
+  };
+  '1!2@3#4$5%6^7&8*9(0)'.match(/../g).forEach((p) => { CODE['Digit' + p[0]] = [p[0], p[1]]; });
+  for (const c of 'abcdefghijklmnopqrstuvwxyz') CODE['Key' + c.toUpperCase()] = [c, c.toUpperCase()];
+  const CHAR2CODE = {};
+  for (const [code, [a, b]] of Object.entries(CODE)) { CHAR2CODE[a] = [code, false]; CHAR2CODE[b] = [code, true]; }
+  const ROWS = [
+    ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'],
+    ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'],
+    ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'],
+  ];
+
+  let det = null;
+  const S = { layout: 'en', tokens: [], cur: newToken(), lastFix: null, chips: [], playId: 0 };
+  function newToken() { return { us: '', text: '', sep: '', status: '', fixed: false, noAuto: false, flash: 0 }; }
+  const other = (lay) => (lay === 'en' ? 'uk' : 'en');
+  const show = (us, lay) => (lay === 'uk' ? det.toUk(us) : us);
+
+  // ---------- логіка набору (спрощена версія того, що робить LayoutFixer.ahk) ----------
+  function ctxConfident() {
+    const prev = S.tokens[S.tokens.length - 1];
+    return !!prev && (prev.status === 'keep' || prev.status === 'fixed') && prev.sep.length === 1;
+  }
+
+  function setLayout(lay) {
+    S.layout = lay;
+    langBtn.dataset.lay = lay;
+    kbd.dataset.lay = lay;
+    langBtn.setAttribute('aria-label', 'Розкладка на цій сторінці: ' + (lay === 'en' ? 'англійська' : 'українська') + '. Натисніть, щоб перемкнути');
+  }
+
+  // Виправляє слово t і короткі слова перед ним, які чекали на підтвердження («pending»).
+  function fix(t) {
+    const from = S.layout, to = other(from);
+    const run = [t];
+    const start = S.tokens.includes(t) ? S.tokens.indexOf(t) - 1 : S.tokens.length - 1;
+    for (let i = start; i >= 0 && S.tokens[i].status === 'pending' && S.tokens[i].sep === ' '; i--) run.unshift(S.tokens[i]);
+    const before = run.map((x) => x.text);
+    const now = Date.now();
+    for (const x of run) { x.text = show(x.us, to); x.fixed = true; x.status = 'fixed'; x.flash = now + 1300; }
+    S.lastFix = { run, before, from };
+    S.chips.push({ a: before.join(' '), b: run.map((x) => x.text).join(' ') });
+    if (S.chips.length > 3) S.chips.shift();
+    setLayout(to);
+    setTimeout(render, 1350);
+  }
+
+  function typeChar(ch) {
+    if (ch === ' ' || ch === '\n') return finalize(ch);
+    const t = S.cur;
+    t.us += ch;
+    t.text += show(ch, S.layout);
+    if (!t.fixed && !t.noAuto && t.us.length <= 40 && det.verdict(t.us, S.layout, false, ctxConfident()) === 'switch') fix(t);
+  }
+
+  function finalize(sep) {
+    const t = S.cur;
+    if (t.us === '') {
+      if (S.tokens.length) S.tokens[S.tokens.length - 1].sep += sep;
+      else { t.sep = sep; S.tokens.push(t); S.cur = newToken(); t.status = 'unsure'; }
+      return;
+    }
+    const ctx = ctxConfident();
+    t.sep = sep;
+    S.tokens.push(t);
+    S.cur = newToken();
+    if (S.tokens.length > 60) S.tokens.shift();
+    if (t.fixed) { t.status = 'fixed'; return; }
+    if (t.noAuto || t.us.length > 40) { t.status = 'unsure'; return; }
+    const v = det.verdict(t.us, S.layout, true, ctx);
+    if (v === 'switch') fix(t); else t.status = v;
+  }
+
+  function backspace() {
+    S.lastFix = null;
+    if (S.cur.us !== '') {
+      S.cur.us = S.cur.us.slice(0, -1);
+      S.cur.text = [...S.cur.text].slice(0, -1).join('');
+      if (S.cur.us === '') S.cur = newToken();
+      return;
+    }
+    const last = S.tokens[S.tokens.length - 1];
+    if (!last) return;
+    last.sep = last.sep.slice(0, -1);
+    if (last.sep !== '') return;
+    S.tokens.pop();                       // пробіл стерто: слово знову поточне, його можна дописувати
+    if (last.us !== '') { S.cur = last; last.status = ''; }
+  }
+
+  // Pause або подвійний Shift: одразу після виправлення скасовує його й запам'ятовує слово, інакше переводить останнє слово вручну.
+  function manual() {
+    const f = S.lastFix;
+    if (f) {
+      f.run.forEach((x, i) => { x.text = f.before[i]; x.fixed = false; x.noAuto = true; x.status = 'unsure'; x.flash = 0; });
+      const word = f.before[f.before.length - 1].toLowerCase().replace(/^[^a-zа-яіїєґ]+|[^a-zа-яіїєґ]+$/g, '');
+      if (word && !det.learned.includes(word)) det.learned.push(word);
+      setLayout(f.from);
+      S.lastFix = null;
+      S.chips.push({ undo: word });
+      if (S.chips.length > 3) S.chips.shift();
+      return;
+    }
+    const t = S.cur.us !== '' ? S.cur : S.tokens[S.tokens.length - 1];
+    if (!t || t.us === '') return;
+    const to = other(S.layout);
+    t.text = show(t.us, to);
+    t.noAuto = true;
+    t.flash = Date.now() + 1300;
+    setLayout(to);
+    setTimeout(render, 1350);
+  }
+
+  function clearAll(lay) {
+    S.tokens = []; S.cur = newToken(); S.lastFix = null; S.chips = [];
+    setLayout(lay);
+  }
+
+  // ---------- показ ----------
+  function render() {
+    const now = Date.now();
+    screen.textContent = '';
+    const all = [...S.tokens, S.cur];
+    if (all.every((t) => t.text === '' && t.sep === '')) {
+      const g = document.createElement('span'); g.className = 'ghost'; g.textContent = 'ghbdsn';
+      screen.append(g);
+    } else {
+      for (const t of all) {
+        if (t.text !== '') { const w = document.createElement('span'); w.className = 'w' + (t.flash > now ? ' flash' : ''); w.textContent = t.text; screen.append(w); }
+        if (t.sep !== '') screen.append(t.sep);
+      }
+    }
+    const caret = document.createElement('span'); caret.className = 'caret'; screen.append(caret);
+
+    log.textContent = '';
+    for (const c of S.chips) {
+      const el = document.createElement('span');
+      if (c.undo !== undefined) { el.className = 'chip undo'; el.textContent = 'скасовано, «' + c.undo + '» більше не чіпаю'; }
+      else { el.className = 'chip'; const s = document.createElement('s'); s.textContent = c.a; el.append(s, ' → ' + c.b); }
+      log.append(el);
+    }
+  }
+
+  function buildKeyboard() {
+    kbd.textContent = '';
+    ROWS.forEach((codes, r) => {
+      const row = document.createElement('div'); row.className = 'row r' + (r + 1);
+      for (const code of codes) {
+        const us = CODE[code][0];
+        const key = document.createElement('div'); key.className = 'key'; key.dataset.code = code;
+        const l = document.createElement('i'); l.className = 'l'; l.textContent = us.toUpperCase();
+        const c = document.createElement('i'); c.className = 'c'; c.textContent = det.toUk(us).toUpperCase();
+        key.append(l, c); row.append(key);
+      }
+      kbd.append(row);
+    });
+    const row = document.createElement('div'); row.className = 'row r4';
+    const sp = document.createElement('div'); sp.className = 'key space'; sp.dataset.code = 'Space';
+    row.append(sp); kbd.append(row);
+  }
+  function press(code, ms = 110) {
+    const el = kbd.querySelector('[data-code="' + code + '"]');
+    if (!el) return;
+    el.classList.add('down');
+    setTimeout(() => el.classList.remove('down'), ms);
+  }
+
+  // ---------- введення ----------
+  let shiftAlone = false, lastShiftTap = 0;
+  ta.addEventListener('keydown', (e) => {
+    if (!det) return;
+    if (e.key === 'Shift') { shiftAlone = true; return; }
+    shiftAlone = false;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    stopPlay();
+    if (e.code === 'Pause' || e.key === 'Pause') { e.preventDefault(); manual(); render(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); backspace(); render(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); typeChar('\n'); render(); return; }
+    if (e.code === 'Space') { e.preventDefault(); press('Space'); typeChar(' '); render(); return; }
+    const pair = CODE[e.code];
+    if (!pair) return;                      // телефонна клавіатура: символ прийде подією input
+    e.preventDefault();
+    const letter = e.code.startsWith('Key');
+    const upper = letter ? e.shiftKey !== e.getModifierState('CapsLock') : e.shiftKey;
+    press(e.code);
+    typeChar(pair[upper ? 1 : 0]);
+    render();
+  });
+  ta.addEventListener('keyup', (e) => {
+    if (e.key !== 'Shift' || !shiftAlone || !det) return;
+    const now = Date.now();
+    if (now - lastShiftTap < 450) { lastShiftTap = 0; manual(); render(); } else lastShiftTap = now;
+  });
+  // Телефон: фізичної клавіші немає, тому за символом відновлюємо, яку клавішу натиснули б на комп'ютері.
+  ta.addEventListener('input', (e) => {
+    if (!det || e.isComposing) return;
+    const v = ta.value;
+    ta.value = SENTINEL;
+    stopPlay();
+    if (!v.includes(SENTINEL)) backspace();
+    for (const ch of v.replace(SENTINEL, '')) {
+      const us = /[а-яіїєґА-ЯІЇЄҐ]/.test(ch) ? det.toUs(ch) : ch;
+      const c = CHAR2CODE[us]; if (c) press(c[0]); else if (us === ' ') press('Space');
+      typeChar(us);
+    }
+    render();
+  });
+  ta.addEventListener('compositionend', () => ta.dispatchEvent(new Event('input')));
+  ta.addEventListener('focus', () => { ta.value = SENTINEL; });
+
+  langBtn.addEventListener('click', () => { stopPlay(); S.lastFix = null; setLayout(other(S.layout)); ta.focus(); });
+
+  // ---------- приклади ----------
+  function stopPlay() { S.playId++; }
+  async function play(keys, lay) {
+    const id = ++S.playId;
+    clearAll(lay); render();
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(350);
+    for (const ch of keys) {
+      if (id !== S.playId) return;
+      const c = ch === ' ' ? ['Space'] : CHAR2CODE[ch];
+      if (c) press(c[0], 130);
+      typeChar(ch);
+      render();
+      await wait(ch === ' ' ? 260 : 115 + Math.random() * 70);
+    }
+  }
+  document.querySelectorAll('.try button').forEach((b) => b.addEventListener('click', () => play(b.dataset.keys, b.dataset.lay)));
+
+  $('copy').addEventListener('click', async () => {
+    const btn = $('copy');
+    try { await navigator.clipboard.writeText($('cmd').textContent); btn.textContent = 'Скопійовано'; }
+    catch { const r = document.createRange(); r.selectNodeContents($('cmd')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Виділено, Ctrl+C'; }
+    setTimeout(() => { btn.textContent = 'Скопіювати'; }, 2000);
+  });
+
+  // ---------- завантаження моделі ----------
+  (async () => {
+    try {
+      const names = [...LayoutLib.MODEL_FILES, 'protected.txt'];
+      const texts = await Promise.all(names.map((n) => fetch('model/' + n).then((r) => { if (!r.ok) throw new Error(n); return r.text(); })));
+      const files = {}; names.forEach((n, i) => { files[n] = texts[i]; });
+      const { model, params } = LayoutLib.parseModel(files);
+      model.protected = new Set(files['protected.txt'].split('\n').map((s) => s.trim()).filter(Boolean));
+      det = new LayoutLib.Detector(model, params);
+      buildKeyboard();
+      render();
+      const first = document.querySelector('.try button');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (const ch of first.dataset.keys) typeChar(ch); S.tokens.forEach((t) => { t.flash = 0; }); render(); }
+      else play(first.dataset.keys, first.dataset.lay);
+    } catch (err) {
+      screen.textContent = 'Не вдалося завантажити словники. Оновіть сторінку.';
+    }
+  })();
+})();
+</script>
+</body>
+</html>

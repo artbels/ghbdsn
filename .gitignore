@@ -7,3 +7,7 @@ exceptions.txt
 diag.txt
 error.log
 tools/e2e-result-*.txt
+
+# Локальні налаштування інструментів і чернетки
+.claude/
+drafts/
