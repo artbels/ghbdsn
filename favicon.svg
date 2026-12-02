@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- клавіша з подвійним написом: G і П на одній кнопці -->
+  <rect x="4" y="8" width="56" height="54" rx="12" fill="#AEB8C1"/>
+  <rect x="4" y="2" width="56" height="54" rx="12" fill="#F7F8F5"/>
+  <path d="M12 11H26V15.5H16.5V24.5H21.5V22.5H19.5V18.5H26V29H12Z" fill="#18212B" opacity=".5"/>
+  <path d="M27 24h26v26h-7.5V30.5h-11V50H27z" fill="#C9302C"/>
+</svg>
