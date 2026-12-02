@@ -37,7 +37,7 @@ Just type. If it fixed something it should not have, press **Pause** or double-t
 
 ## Features
 
-- Fixes a word while you are still typing it, usually at the fourth letter.
+- Fixes a word while you are still typing it, usually at the fourth letter. Short words (even one-letter ones) are fixed as soon as you press space.
 - Handles short words of one to three letters and first names in both languages.
 - Leaves alone words with digits, URLs, camelCase, ALL-CAPS abbreviations and about 200 tech words (api, json, git).
 - Stays out of password fields, password managers, terminals, code editors and remote-desktop windows. The app list is in `settings.ini`.
